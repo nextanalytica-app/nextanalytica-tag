@@ -1,3 +1,6 @@
+# Every push and pull request: types, build, tests. "Run workflow" with publish ticked sends this version to npm
+# through npm's Trusted Publishing (OIDC from this workflow): no token is stored anywhere. Set up once on npmjs.com:
+# @nextanalytica/tag > Settings > Trusted Publisher > GitHub Actions, nextanalytica-app / nextanalytica-tag / ci.yml.
 name: ci
 on:
   push: { branches: [main] }
@@ -15,13 +18,18 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v4
+      # Node 24 ships npm 11, which Trusted Publishing needs (11.5.1 or later)
       - uses: actions/setup-node@v4
-        with: { node-version: 22, registry-url: "https://registry.npmjs.org" }
+        with: { node-version: 24, registry-url: "https://registry.npmjs.org" }
       - run: npm ci
       - run: npx tsc -p tsconfig.json
       - run: npm run build
       - run: npx vitest run
-      - if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
-        run: npm publish --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+        run: |
+          v=$(node -p 'require("./package.json").version')
+          if npm view "@nextanalytica/tag@$v" version >/dev/null 2>&1; then
+            echo "::notice::@nextanalytica/tag@$v is already on npm"; exit 0
+          fi
+          npm publish --access public

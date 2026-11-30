@@ -34,6 +34,10 @@ export interface Options {
   vitals?: "all";
   /** The URL parameters that hold your site search's query, for example ["q", "s"]. */
   search?: string[];
+  /** Your other domains in this project, for example ["shop.io"]: a link to one of them carries the visitor, after consent. */
+  domains?: string[];
+  /** The release of your app (a commit, a version: up to 80 letters, digits and . _ : + / @ -), so your agent can compare releases. */
+  release?: string;
 }
 
 declare global { interface Window { nextanalytica?: Tracker & { __q?: [keyof Tracker, unknown[]][] } } }
@@ -62,6 +66,8 @@ export function attributes(project: string, o: Options = {}): Record<string, str
   // cookieless counting is the default either way; true says so on the line, false waits for consent
   if (o.cookieless !== undefined) a["data-cookieless"] = o.cookieless ? "" : "off";
   if (o.vitals === "all") a["data-vitals"] = "all";
+  if (o.domains?.length) a["data-domains"] = o.domains.join(",");
+  if (o.release) a["data-release"] = o.release;
   if (o.search?.length) a["data-search"] = o.search.join(",");
   return a;
 }
@@ -129,6 +135,13 @@ export const group = (type: string, key: string, props?: Props) => call("group",
 export const setPersonProperties = (props: Props) => call("setPersonProperties", props);
 /** On sign-out: forget the person on this device. */
 export const reset = () => call("reset");
+/**
+ * What the person says about where they heard of you ("ChatGPT told me"), from your form or checkout: a `heard_from`
+ * event with the answer, cut at 200 characters (t.js then keeps the first 100, as of any property). nextanalytica reads
+ * the AI assistant it names; your agent counts those people as `self_reported`. On a plain page:
+ * `nextanalytica.track("heard_from", { answer })`.
+ */
+export const heardFrom = (answer: string) => track("heard_from", { answer: answer.slice(0, 200) });
 
-const nextanalytica = { init, track, order, consent, identify, group, setPersonProperties, reset };
+const nextanalytica = { init, track, order, consent, identify, group, setPersonProperties, reset, heardFrom };
 export default nextanalytica;

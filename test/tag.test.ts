@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import nextanalytica, { attributes, consent, hostOf, identify, init, scriptTag, track } from "../src/index.ts";
+import nextanalytica, { attributes, consent, hostOf, heardFrom, identify, init, scriptTag, track } from "../src/index.ts";
 import inject from "../src/sveltekit.ts";
 import vue from "../src/vue.ts";
 import nuxtModule from "../src/nuxt.ts";
@@ -65,6 +65,16 @@ describe("@nextanalytica/tag", () => {
     expect(head).toHaveLength(1);
   });
 
+  it("heardFrom sends the person's answer as a heard_from event, cut at 200 characters", () => {
+    const { head } = page();
+    init("na_abc123");
+    const got: unknown[][] = [];
+    tagLoads(head[0]!, got);
+    heardFrom("ChatGPT");
+    nextanalytica.heardFrom("x".repeat(250));
+    expect(got).toEqual([["track", "heard_from", { answer: "ChatGPT" }, undefined], ["track", "heard_from", { answer: "x".repeat(200) }, undefined]]);
+  });
+
   it("does nothing on the server", () => {
     expect(() => { init("na_abc123"); track("x"); nextanalytica.reset(); }).not.toThrow();
   });
@@ -77,6 +87,10 @@ describe("@nextanalytica/tag", () => {
     expect(hostOf("https://t.example.com/path")).toBe("https://t.example.com");
     expect(attributes("na_x", { cookieless: true, vitals: "all" })).toEqual({ "data-project": "na_x", "data-cookieless": "", "data-vitals": "all" });
     expect(attributes("na_x", { cookieless: false })).toEqual({ "data-project": "na_x", "data-cookieless": "off" }); // waits for consent
+    expect(attributes("na_x", { release: "abc123" })["data-release"]).toBe("abc123"); // the tag line carries data-release
+    expect(attributes("na_x", {})).not.toHaveProperty("data-release");
+    expect(attributes("na_x", { release: "" })).not.toHaveProperty("data-release");
+    expect(attributes("na_x", { domains: ["shop.io", "pay.example"] })).toEqual({ "data-project": "na_x", "data-domains": "shop.io,pay.example" });
   });
 
   it("the framework entries: SvelteKit inject, the Vue plugin, the Nuxt module", async () => {
